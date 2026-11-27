@@ -1,0 +1,603 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASL | Sign Recognition</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #f7f6f2;
+            --surface: #ffffff;
+            --primary: #244b3b;
+            --primary-dark: #19382c;
+            --sage: #dce8df;
+            --accent: #b9d2c1;
+            --text: #202923;
+            --muted: #78827b;
+            --border: #e5e9e4;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            padding-top: 82px;
+        }
+
+        /* NAVBAR */
+
+        .navbar {
+            background: rgba(247, 246, 242, 0.94);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 17px 0;
+        }
+
+        .navbar-brand {
+            font-family: 'Manrope', sans-serif;
+            font-weight: 800;
+            font-size: 1.4rem;
+            color: var(--primary) !important;
+            letter-spacing: -1px;
+        }
+
+        .brand-dot {
+            color: #91b49f;
+        }
+
+        .nav-link {
+            color: #59655d !important;
+            font-weight: 500;
+            font-size: 0.93rem;
+            margin-left: 14px;
+            transition: color 0.2s;
+        }
+
+        .nav-link:hover {
+            color: var(--primary) !important;
+        }
+
+        /* HERO */
+
+        .hero {
+            padding: 80px 0 95px;
+            overflow: hidden;
+        }
+
+        .hero-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #e8eee9;
+            color: var(--primary);
+            border: 1px solid #d7e3d9;
+            border-radius: 50px;
+            padding: 8px 15px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-bottom: 25px;
+        }
+
+        .tag-dot {
+            width: 7px;
+            height: 7px;
+            background: #608a71;
+            border-radius: 50%;
+        }
+
+        .hero h1 {
+            font-family: 'Manrope', sans-serif;
+            font-size: clamp(2.8rem, 5vw, 5rem);
+            line-height: 1.08;
+            letter-spacing: -3px;
+            font-weight: 800;
+            color: var(--primary-dark);
+            margin-bottom: 24px;
+        }
+
+        .hero h1 span {
+            color: #759b82;
+        }
+
+        .hero-text {
+            color: var(--muted);
+            font-size: 1.08rem;
+            max-width: 510px;
+            line-height: 1.85;
+            margin-bottom: 32px;
+        }
+
+        .btn-main {
+            background: var(--primary);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-block;
+            transition: 0.25s;
+            border: 1px solid var(--primary);
+        }
+
+        .btn-main:hover {
+            background: var(--primary-dark);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary-custom {
+            color: var(--primary);
+            padding: 14px 22px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-block;
+            border: 1px solid #cdd8cf;
+            margin-left: 10px;
+            transition: 0.25s;
+        }
+
+        .btn-secondary-custom:hover {
+            background: var(--sage);
+            color: var(--primary-dark);
+        }
+
+        /* HERO VISUAL */
+
+        .hero-visual {
+            background: #e6ece6;
+            border-radius: 28px;
+            min-height: 400px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .visual-circle {
+            width: 290px;
+            height: 290px;
+            border-radius: 50%;
+            background: #c5d8c9;
+            position: absolute;
+        }
+
+        .visual-card {
+            position: relative;
+            z-index: 2;
+            background: rgba(255,255,255,0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 20px;
+            padding: 28px;
+            width: 260px;
+            box-shadow: 0 20px 60px rgba(36,75,59,0.12);
+        }
+
+        .visual-label {
+            color: var(--muted);
+            font-size: 0.8rem;
+            margin-bottom: 12px;
+        }
+
+        .letter-display {
+            font-family: 'Manrope', sans-serif;
+            font-size: 5rem;
+            font-weight: 800;
+            color: var(--primary);
+            line-height: 1;
+        }
+
+        .recognition-pill {
+            display: inline-block;
+            margin-top: 18px;
+            background: #e4eee6;
+            color: #3d7052;
+            padding: 7px 12px;
+            border-radius: 50px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .floating-chip {
+            position: absolute;
+            background: white;
+            padding: 13px 17px;
+            border-radius: 14px;
+            box-shadow: 0 8px 25px rgba(36,75,59,0.09);
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--primary);
+            z-index: 3;
+        }
+
+        .chip-top {
+            top: 50px;
+            right: 30px;
+        }
+
+        .chip-bottom {
+            bottom: 45px;
+            left: 25px;
+        }
+
+        /* FEATURES */
+
+        .features-section {
+            padding: 80px 0;
+            background: #eeefea;
+        }
+
+        .section-label {
+            color: #78927e;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        .section-title {
+            font-family: 'Manrope', sans-serif;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            font-size: 2.6rem;
+            color: var(--primary-dark);
+            margin-bottom: 15px;
+        }
+
+        .section-subtitle {
+            color: var(--muted);
+            max-width: 560px;
+            line-height: 1.7;
+            margin-bottom: 45px;
+        }
+
+        .feature-card {
+            height: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px;
+            transition: 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 15px 35px rgba(36,75,59,0.08);
+            border-color: #c8d9cd;
+        }
+
+        .feature-icon {
+            width: 55px;
+            height: 55px;
+            background: #e8eee9;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 23px;
+        }
+
+        .feature-card h3 {
+            font-family: 'Manrope', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 12px;
+        }
+
+        .feature-card p {
+            color: var(--muted);
+            line-height: 1.75;
+            font-size: 0.94rem;
+            margin-bottom: 22px;
+        }
+
+        .feature-link {
+            color: #527960;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .feature-link:hover {
+            color: var(--primary-dark);
+        }
+
+        /* ABOUT */
+
+        .about-section {
+            padding: 85px 0;
+        }
+
+        .about-box {
+            background: var(--primary);
+            border-radius: 24px;
+            padding: 55px;
+            color: white;
+        }
+
+        .about-box h2 {
+            font-family: 'Manrope', sans-serif;
+            font-weight: 800;
+            font-size: 2.4rem;
+            letter-spacing: -1px;
+            margin-bottom: 22px;
+        }
+
+        .about-box p {
+            color: #d4e2d8;
+            line-height: 1.9;
+            font-size: 1rem;
+            max-width: 850px;
+        }
+
+        .tech-tag {
+            display: inline-block;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #e0ebe3;
+            border-radius: 50px;
+            padding: 8px 14px;
+            margin: 5px 5px 0 0;
+            font-size: 0.8rem;
+        }
+
+        /* FOOTER */
+
+        footer {
+            padding: 25px 0;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.85rem;
+            background: var(--bg);
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 991px) {
+            .hero {
+                padding: 55px 0 70px;
+            }
+
+            .hero-visual {
+                margin-top: 45px;
+                min-height: 350px;
+            }
+
+            .hero h1 {
+                letter-spacing: -2px;
+            }
+
+            .nav-link {
+                margin-left: 0;
+                padding: 10px 0;
+            }
+        }
+
+        @media (max-width: 576px) {
+            .hero h1 {
+                font-size: 2.8rem;
+            }
+
+            .section-title {
+                font-size: 2rem;
+            }
+
+            .about-box {
+                padding: 30px;
+            }
+
+            .about-box h2 {
+                font-size: 1.8rem;
+            }
+
+            .btn-secondary-custom {
+                margin-left: 0;
+                margin-top: 10px;
+            }
+
+            .chip-top {
+                right: 10px;
+            }
+
+            .chip-bottom {
+                left: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg fixed-top">
+    <div class="container">
+        <a class="navbar-brand" href="/">asl<span class="brand-dot">.</span></a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#navMenu" aria-controls="navMenu"
+                aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navMenu">
+            <ul class="navbar-nav ms-auto align-items-lg-center">
+                <li class="nav-item">
+                    <a class="nav-link" href="/">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/RTP">Live Recognition</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/ImageProcessing">Image Upload</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/compare">Compare Models</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#about">About</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+
+            <div class="col-lg-6">
+                <div class="hero-tag">
+                    <span class="tag-dot"></span>
+                    AI-powered hand recognition
+                </div>
+
+                <h1>Signs into<br><span>words.</span></h1>
+
+                <p class="hero-text">
+                    Explore American Sign Language alphabet recognition
+                    through computer vision and machine learning.
+                    Turn hand gestures into readable letters.
+                </p>
+
+                <div>
+                    <a href="/RTP" class="btn-main">Try Live Recognition ↗</a>
+                    <a href="/ImageProcessing" class="btn-secondary-custom">Upload an Image</a>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="hero-visual">
+                    <div class="visual-circle"></div>
+
+                    <div class="floating-chip chip-top">
+                        ✦ Hand landmark detection
+                    </div>
+
+                    <div class="visual-card">
+                        <div class="visual-label">Recognized alphabet</div>
+                        <div class="letter-display">A</div>
+                        <div class="recognition-pill">● Recognition active</div>
+                    </div>
+
+                    <div class="floating-chip chip-bottom">
+                        21 hand landmarks · ML
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features-section" id="features">
+    <div class="container">
+
+        <div class="section-label">Explore the platform</div>
+        <h2 class="section-title">Recognition tools</h2>
+        <p class="section-subtitle">
+            A simple set of tools to recognise hand signs,
+            explore predictions and compare machine learning models.
+        </p>
+
+        <div class="row g-4">
+
+            <!-- LIVE RECOGNITION -->
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon">⌁</div>
+                    <h3>Live Recognition</h3>
+                    <p>
+                        Use your camera to detect hand signs in real time
+                        and view the predicted alphabet.
+                    </p>
+                    <a href="/RTP" class="feature-link">Open camera →</a>
+                </div>
+            </div>
+
+            <!-- IMAGE UPLOAD -->
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon">↥</div>
+                    <h3>Image Recognition</h3>
+                    <p>
+                        Upload images containing hand signs and let
+                        the model predict the corresponding letters.
+                    </p>
+                    <a href="/ImageProcessing" class="feature-link">Upload image →</a>
+                </div>
+            </div>
+
+            <!-- MODEL COMPARISON -->
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon">⌗</div>
+                    <h3>Compare Models</h3>
+                    <p>
+                        Explore and compare machine learning algorithms
+                        using their performance metrics.
+                    </p>
+                    <a href="/compare" class="feature-link">Explore models →</a>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about-section" id="about">
+    <div class="container">
+        <div class="about-box">
+            <div class="section-label">About the technology</div>
+
+            <h2>How it works</h2>
+
+            <p>
+                The system uses MediaPipe to detect 21 hand landmarks
+                from an image or video frame. These landmarks are
+                represented as numerical features and passed to a
+                machine learning classifier, which predicts the
+                corresponding ASL alphabet class.
+            </p>
+
+            <div class="mt-4">
+                <span class="tech-tag">MediaPipe</span>
+                <span class="tech-tag">OpenCV</span>
+                <span class="tech-tag">Python</span>
+                <span class="tech-tag">Scikit-learn</span>
+                <span class="tech-tag">Flask</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- FOOTER (no names, no copyright text) -->
+<footer>
+    <div class="container text-center">
+        ASL Alphabet Recognition · Computer Vision & Machine Learning
+    </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

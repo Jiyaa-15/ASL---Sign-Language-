@@ -1,0 +1,15 @@
+# Datasets
+static/files/datasets/
+
+# Large Random Forest models
+static/files/models/random_forest_model(balanced).pkl
+static/files/models/random_forest_model(unbalanced).pkl
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment files / secrets
+.env

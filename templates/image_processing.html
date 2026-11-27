@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASL Translator - Image Processing</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8035072435085227"
+     crossorigin="anonymous"></script>
+
+    <style>
+        /* Hide scrollbars for both horizontal and vertical scrolling */
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        body {
+            -ms-overflow-style: none; /* Internet Explorer 10+ */
+            scrollbar-width: none; /* Firefox */
+        }
+        body {
+             padding-top: 56px;
+             background-color: #f8f9fa;
+        }
+        #image-upload-card {
+            margin: 1rem auto 20px auto;
+            border: 1px solid #ccc;
+            background-color: #ffffff;
+            padding: 20px;
+            text-align: center;
+            border-radius: 0.375rem;
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        }
+        #uploaded-images-container {
+            margin-top: 1rem;
+            padding: 1rem;
+            background-color: #ffffff;
+            border-radius: 0.375rem;
+            min-height: 150px;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        }
+        #uploaded-images {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .image-wrapper {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #dee2e6;
+            border-radius: 0.25rem;
+            overflow: hidden;
+            background-color: #e9ecef;
+            width: 160px;
+            height: 160px;
+            text-align: center;
+        }
+        .image-wrapper img {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .image-wrapper.loaded img {
+             opacity: 1;
+        }
+        .image-wrapper .spinner-border {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 2rem;
+            height: 2rem;
+            color: #6c757d;
+        }
+         .image-wrapper.loaded .spinner-border {
+             display: none;
+         }
+
+        .image-wrapper .prediction-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            text-align: center;
+            padding: 4px 6px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out 0.1s;
+        }
+        .image-wrapper.predicted .prediction-overlay {
+            opacity: 1;
+        }
+         .image-wrapper .error-text {
+             font-size: 0.8rem;
+             color: #dc3545;
+             font-weight: bold;
+             padding: 5px;
+         }
+
+        #combined-prediction-container {
+            font-size: 1.2rem;
+            margin-top: 20px;
+            word-wrap: break-word;
+            padding: 12px 15px;
+            background-color: #e9ecef;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            text-align: center;
+        }
+        #combined-prediction-container strong {
+            color: #495057;
+        }
+        #combined-output {
+            font-weight: bold;
+            font-family: monospace;
+            letter-spacing: 2px;
+            font-size: 1.5rem;
+            color: #0d6efd;
+            display: block;
+            margin-top: 5px;
+        }
+
+        #current-model-info {
+             font-size: 0.9rem;
+             color: #6c757d;
+             margin-top: -10px;
+             margin-bottom: 15px;
+             text-align: center;
+        }
+         #current-model-name {
+             font-weight: bold;
+             color: #495057;
+             background-color: #e9ecef;
+             padding: 0.1rem 0.4rem;
+             border-radius: 0.2rem;
+         }
+        #process-button .spinner-grow {
+            width: 1rem;
+            height: 1rem;
+            vertical-align: text-bottom;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">ASL Translator</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                    <li class="nav-item"> <a class="nav-link" href="/">Home</a> </li>
+                    <li class="nav-item"> <a class="nav-link" href="/RTP">Real-Time</a> </li>
+                    <li class="nav-item"> <a class="nav-link active" aria-current="page" href="/ImageProcessing">Image Upload</a> </li>
+                    <li class="nav-item"> <a class="nav-link" href="/train">Train Model</a> </li>
+                     <li class="nav-item"> <a class="nav-link" href="/compare">Compare Models</a> </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="text-center mb-3">ASL Sign Recognition from Images</h1>
+
+        <div id="status-message" class="alert alert-light alert-dismissible fade show" role="alert">
+            Connecting...
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <form id="model-form" class="mb-3">
+             <div class="row align-items-end g-2">
+                 <div class="col-md">
+                     <label for="model-select" class="form-label mb-1">Select Model</label>
+                     <select class="form-select form-select-sm" id="model-select" required>
+                         <option value="" disabled selected>Loading models...</option>
+                         {% for model in model_files %}
+                            <option value="{{ model }}">{{ model }}</option>
+                         {% else %}
+                            <option value="" disabled>No models found</option>
+                         {% endfor %}
+                     </select>
+                      <div class="invalid-feedback">Please select a model.</div>
+                 </div>
+                 <div class="col-md-auto">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Use Selected Model</button>
+                 </div>
+            </div>
+        </form>
+
+         <div id="current-model-info">
+             Current Model: <span id="current-model-name">None</span>
+         </div>
+
+        <div id="image-upload-card">
+            <form id="image-upload-form" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="image-upload" class="form-label">Upload One or More Images (JPG, PNG, WebP, etc.)</label>
+                    <input type="file" id="image-upload" class="form-control form-control-sm" accept="image/*" multiple required>
+                     <div class="invalid-feedback">Please select at least one image file.</div>
+                </div>
+                <button type="submit" id="process-button" class="btn btn-success mt-2">
+                    <span class="spinner-grow spinner-grow-sm" role="status" aria-hidden="true" style="display: none;"></span>
+                    <span id="process-button-text">Process Images</span>
+                </button>
+            </form>
+        </div>
+
+        <div id="uploaded-images-container">
+            <h4 class="mt-1 text-center text-muted">Results</h4>
+             <hr class="my-2">
+            <div id="uploaded-images">
+                 <p class="text-muted text-center w-100">Upload images and click "Process Images" to see results here.</p>
+            </div>
+        </div>
+
+        <div id="combined-prediction-container" class="alert alert-secondary mt-4">
+            <strong>Combined Prediction:</strong> <span id="combined-output">None</span>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const modelForm = document.getElementById('model-form');
+        const modelSelect = document.getElementById('model-select');
+        const statusMessage = document.getElementById('status-message');
+        const imageUploadForm = document.getElementById('image-upload-form');
+        const imageUploadInput = document.getElementById('image-upload');
+        const uploadedImagesContainer = document.getElementById('uploaded-images');
+        const combinedOutput = document.getElementById('combined-output');
+        const currentModelNameDisplay = document.getElementById('current-model-name');
+        const processButton = document.getElementById('process-button');
+        const processButtonSpinner = processButton.querySelector('.spinner-grow');
+        const processButtonText = document.getElementById('process-button-text');
+
+        let combinedPredictions = {};
+        let imageCounter = 0;
+        let processingCounter = 0;
+        let expectedResults = 0;
+
+        const socket = io({
+            reconnectionAttempts: 5,
+            timeout: 10000
+        });
+
+        socket.on('connect', () => {
+            enableForms();
+             if (modelSelect.options.length > 1 && modelSelect.selectedIndex <= 0) {
+                modelSelect.options[0].textContent = '-- Select a model --';
+             } else if (modelSelect.options.length <= 1 && modelSelect.options[0]?.disabled) {
+                 modelSelect.options[0].textContent = 'No models found';
+                 disableForms('No models available');
+             }
+        });
+
+        socket.on('disconnect', (reason) => {
+            updateStatus(`Disconnected: ${reason}. Please refresh.`, 'alert-danger');
+            disableForms('Disconnected');
+            updateCurrentModelDisplay(null);
+            setProcessButtonState(false, 0);
+        });
+
+        socket.on('connect_error', (err) => {
+            updateStatus(`Connection failed: ${err.message}. Is the server running?`, 'alert-danger');
+            disableForms('Connection Error');
+            updateCurrentModelDisplay(null);
+            setProcessButtonState(false, 0);
+        });
+
+        socket.on('prediction_result', (data) => {
+            if (data.imageIndex !== undefined && data.originalIndex !== undefined) {
+                processingCounter = Math.max(0, processingCounter - 1);
+
+                const imageWrapper = document.querySelector(`.image-wrapper[data-unique-id="${data.imageIndex}"]`);
+                if (imageWrapper) {
+                    const spinner = imageWrapper.querySelector('.spinner-border');
+                    if (spinner) spinner.remove();
+
+                    let overlay = imageWrapper.querySelector('.prediction-overlay');
+                    if (!overlay) {
+                        overlay = document.createElement('div');
+                        overlay.className = 'prediction-overlay';
+                        imageWrapper.appendChild(overlay);
+                    }
+                    let predictionText = 'N/A';
+                    let predictionClass = 'text-light';
+                     switch(data.prediction) {
+                        case "No Hand":
+                             predictionText = "No Hand";
+                             predictionClass = 'text-warning';
+                             break;
+                        case "No Model":
+                        case "Input Error":
+                        case "Predict Error":
+                        case "Bad Request":
+                            predictionText = "Error";
+                             predictionClass = 'text-danger';
+                             break;
+                         default:
+                             predictionText = data.prediction || 'N/A';
+                    }
+                    overlay.textContent = predictionText;
+                    overlay.classList.add(predictionClass);
+                    imageWrapper.classList.add('predicted');
+
+                    combinedPredictions[data.originalIndex] = (data.prediction && !predictionClass.includes('danger') && !predictionClass.includes('warning')) ? data.prediction : '?';
+
+                }
+
+                 if (processingCounter === 0) {
+                        updateCombinedOutput();
+                        setProcessButtonState(false, expectedResults);
+                        updateStatus(`Processed ${expectedResults} image(s).`, 'alert-success');
+                } else {
+                         setProcessButtonState(true, processingCounter);
+                 }
+
+            }
+            if (data.current_model !== undefined) {
+                updateCurrentModelDisplay(data.current_model);
+            }
+        });
+
+        socket.on('status_update', (data) => {
+             let alertClass = 'alert-info';
+             const messageLower = data.message?.toLowerCase() || '';
+             if (messageLower.includes('error') || messageLower.includes('failed')) {
+                 alertClass = 'alert-danger';
+             } else if (messageLower.includes('warning')) {
+                 alertClass = 'alert-warning';
+             } else if (messageLower.includes('success') || messageLower.includes('loaded') || messageLower.includes('selected') || messageLower.includes('using model')) {
+                 alertClass = 'alert-success';
+             }
+             updateStatus(data.message || 'Received status update without message.', alertClass);
+
+             if (data.current_model !== undefined) {
+                  updateCurrentModelDisplay(data.current_model);
+             }
+
+             if (messageLower.includes('no models available') || messageLower.includes('no models found')) {
+                  if (modelSelect.options.length <= 1 && modelSelect.options[0]?.disabled) {
+                     disableForms('No models available');
+                  }
+             } else if (alertClass !== 'alert-danger') {
+                 enableForms();
+             }
+         });
+
+
+         function updateStatus(message, alertClass = 'alert-light') {
+            if (!statusMessage) return;
+            let closeButton = statusMessage.querySelector('.btn-close');
+            if (!closeButton) {
+                closeButton = document.createElement('button');
+                closeButton.type = 'button';
+                closeButton.className = 'btn-close';
+                closeButton.setAttribute('data-bs-dismiss', 'alert');
+                closeButton.setAttribute('aria-label', 'Close');
+            }
+            statusMessage.textContent = message;
+            statusMessage.appendChild(closeButton);
+            statusMessage.className = `alert ${alertClass} alert-dismissible fade`;
+            void statusMessage.offsetWidth;
+            statusMessage.classList.add('show');
+        }
+
+        function updateCurrentModelDisplay(modelName) {
+             if (currentModelNameDisplay) {
+                  currentModelNameDisplay.textContent = modelName || 'None';
+                  currentModelNameDisplay.style.fontWeight = modelName ? 'bold' : 'normal';
+             }
+         }
+
+        function setProcessButtonState(isProcessing, count = 0) {
+            if (isProcessing) {
+                processButton.disabled = true;
+                processButtonSpinner.style.display = 'inline-block';
+                processButtonText.textContent = `Processing (${count} left)...`;
+            } else {
+                processButton.disabled = false;
+                processButtonSpinner.style.display = 'none';
+                processButtonText.textContent = 'Process Images';
+            }
+        }
+
+        function disableForms(reason = '') {
+            modelSelect.disabled = true;
+            modelSelect.classList.remove('is-invalid');
+            modelForm.querySelector('button[type="submit"]').disabled = true;
+            imageUploadInput.disabled = true;
+            imageUploadInput.classList.remove('is-invalid');
+            processButton.disabled = true;
+            setProcessButtonState(false);
+            if(reason) processButtonText.textContent = reason;
+        }
+
+        function enableForms() {
+             const modelsExist = modelSelect.options.length > 1 || (modelSelect.options.length === 1 && !modelSelect.options[0].disabled);
+             const isConnected = socket.connected;
+
+             modelSelect.disabled = !(modelsExist && isConnected);
+             modelForm.querySelector('button[type="submit"]').disabled = modelSelect.disabled;
+
+             imageUploadInput.disabled = !isConnected;
+             processButton.disabled = !isConnected;
+             setProcessButtonState(false);
+
+             if (!isConnected && modelsExist) {
+                 updateStatus("Connect to server to select model and upload images.", "alert-warning");
+             } else if (!modelsExist && isConnected) {
+                  updateStatus("No models available. Please train or upload a model.", "alert-warning");
+                  disableForms('No models available');
+             }
+        }
+
+        function updateCombinedOutput() {
+            let outputString = "";
+            for (let i = 0; i < expectedResults; i++) {
+                outputString += combinedPredictions[i] || '?';
+            }
+            combinedOutput.textContent = outputString || 'None';
+        }
+
+        modelForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+             if (!socket.connected) {
+                updateStatus('Cannot select model: Not connected.', 'alert-warning');
+                return;
+             }
+            const selectedModel = modelSelect.value;
+            modelSelect.classList.remove('is-invalid');
+
+            if (!selectedModel) {
+                updateStatus('Please select a model first.', 'alert-warning');
+                modelSelect.classList.add('is-invalid');
+                return;
+            }
+            socket.emit('select_model', { model_name: selectedModel });
+            updateStatus(`Requesting to use model: ${selectedModel}...`, 'alert-info');
+        });
+
+        modelSelect.addEventListener('change', () => {
+            modelSelect.classList.remove('is-invalid');
+        });
+
+
+        imageUploadForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            imageUploadInput.classList.remove('is-invalid');
+
+             if (!socket.connected) {
+                updateStatus('Cannot process images: Not connected.', 'alert-warning');
+                return;
+             }
+            const files = imageUploadInput.files;
+            if (!files.length) {
+                imageUploadInput.classList.add('is-invalid');
+                updateStatus('Please upload at least one image.', 'alert-warning');
+                return;
+            }
+             const currentModel = currentModelNameDisplay.textContent;
+             if (!currentModel || currentModel === 'None') {
+                updateStatus('Please select a model before processing images.', 'alert-warning');
+                modelSelect.classList.add('is-invalid');
+                return;
+            }
+
+
+            uploadedImagesContainer.innerHTML = '';
+            combinedPredictions = {};
+            imageCounter = 0;
+            processingCounter = 0;
+            expectedResults = files.length;
+            setProcessButtonState(true, expectedResults);
+
+             const imageFiles = Array.from(files).filter(file => {
+                 if (!file.type.startsWith('image/')) {
+                     expectedResults--;
+                     return false;
+                 }
+                 return true;
+             });
+
+             if (imageFiles.length === 0) {
+                  updateStatus(`No valid image files selected.`, 'alert-warning');
+                  setProcessButtonState(false, 0);
+                  uploadedImagesContainer.innerHTML = '<p class="text-muted text-center w-100">No valid images to process.</p>';
+                  imageUploadInput.value = '';
+                  return;
+             }
+
+             processingCounter = imageFiles.length;
+             setProcessButtonState(true, processingCounter);
+             updateStatus(`Processing ${processingCounter} image(s)...`, 'alert-info');
+
+            imageFiles.forEach((file) => {
+                 const originalIndex = Array.from(files).findIndex(originalFile => originalFile === file);
+
+                const reader = new FileReader();
+
+                reader.onload = () => {
+                    const uniqueId = imageCounter++;
+
+                    const imageWrapper = document.createElement('div');
+                    imageWrapper.className = 'image-wrapper';
+                    imageWrapper.dataset.uniqueId = uniqueId;
+                    imageWrapper.dataset.originalIndex = originalIndex;
+
+                    const spinner = document.createElement('div');
+                    spinner.className = 'spinner-border';
+                    spinner.setAttribute('role', 'status');
+                    spinner.innerHTML = '<span class="visually-hidden">Loading...</span>';
+                    imageWrapper.appendChild(spinner);
+
+                    const img = document.createElement('img');
+                    img.alt = `Uploaded image ${originalIndex + 1}`;
+                    img.onload = () => {
+                         imageWrapper.classList.add('loaded');
+                    };
+                    img.onerror = () => {
+                        spinner.remove();
+                        imageWrapper.innerHTML = `<p class="error-text">Preview Error</p>`;
+                    };
+                    img.src = reader.result;
+
+                    imageWrapper.appendChild(img);
+
+                     const initialMsg = uploadedImagesContainer.querySelector('p.text-muted');
+                     if (initialMsg) initialMsg.remove();
+
+                    uploadedImagesContainer.appendChild(imageWrapper);
+
+                    try {
+                         const base64Data = reader.result.split(',')[1];
+                         if (!base64Data) throw new Error("Base64 data extraction failed.");
+                         socket.emit('process_image', {
+                            image: base64Data,
+                            imageIndex: uniqueId,
+                            originalIndex: originalIndex
+                         });
+                     } catch (emitError) {
+                         spinner.remove();
+                         imageWrapper.innerHTML = `<p class="error-text">Send Error</p>`;
+                         imageWrapper.classList.add('predicted');
+                         processingCounter = Math.max(0, processingCounter - 1);
+                         combinedPredictions[originalIndex] = '?';
+                          if (processingCounter === 0) {
+                             updateCombinedOutput();
+                             setProcessButtonState(false, 0);
+                         }
+                     }
+                };
+
+                reader.onerror = () => {
+                    updateStatus(`Error reading file: ${file.name}`, 'alert-danger');
+                    processingCounter = Math.max(0, processingCounter - 1);
+                    const originalIndex = Array.from(files).findIndex(originalFile => originalFile === file);
+                    combinedPredictions[originalIndex] = '?';
+                    if (processingCounter === 0) {
+                        updateCombinedOutput();
+                        setProcessButtonState(false, 0);
+                    } else {
+                        setProcessButtonState(true, processingCounter);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+
+            imageUploadInput.value = '';
+        });
+
+        imageUploadInput.addEventListener('change', () => {
+            imageUploadInput.classList.remove('is-invalid');
+        });
+
+        updateCurrentModelDisplay(null);
+        disableForms('Connecting...');
+        setProcessButtonState(false, 0);
+
+    </script>
+</body>
+</html>

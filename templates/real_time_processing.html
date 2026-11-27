@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASL Translator - Real-Time</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+
+
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8035072435085227"
+     crossorigin="anonymous"></script>
+
+
+    <style>
+        /* Hide scrollbars for both horizontal and vertical scrolling */
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        body {
+            -ms-overflow-style: none; /* Internet Explorer 10+ */
+            scrollbar-width: none; /* Firefox */
+        }
+        body {
+             padding-top: 56px;
+             background-color: #f8f9fa;
+        }
+        .navbar {
+             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        }
+        #camera-container {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            margin: 1rem auto 15px auto;
+            border: 1px solid #ccc;
+            background-color: #000;
+            border-radius: 0.375rem;
+            overflow: hidden;
+            box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+        }
+        #camera-feed {
+            width: 100%;
+            height: auto;
+            display: block;
+            transform: scaleX(-1);
+        }
+        #camera-placeholder {
+            width: 100%;
+            background-color: #343a40;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #adb5bd;
+            text-align: center;
+            padding: 40px 20px;
+            min-height: 300px;
+            font-size: 1.1rem;
+            border-radius: 0.375rem;
+        }
+         #camera-placeholder svg {
+            width: 50px;
+            height: 50px;
+            margin-bottom: 1rem;
+            fill: #6c757d;
+         }
+
+        #predicted-text-label, #sequence-label {
+            font-weight: 500;
+            font-size: 0.9rem;
+            color: #495057;
+            margin-right: 8px;
+            display: block;
+            margin-bottom: 0.35rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        #predicted-output, #sequence-output {
+             font-weight: bold;
+             font-size: 1.9rem;
+             min-height: 1.5em;
+             display: inline-block;
+             letter-spacing: 2px;
+             line-height: 1.2;
+             font-family: 'Courier New', Courier, monospace;
+             transition: color 0.3s ease;
+        }
+        #predicted-output {
+             color: #0d6efd;
+             font-family: Arial, sans-serif;
+             letter-spacing: 1px;
+             font-size: 2.1rem;
+        }
+        #predicted-output.no-hand { color: #ffc107; }
+        #predicted-output.error { color: #dc3545; }
+        #predicted-output.none { color: #6c757d; font-weight: normal; font-size: 1.5rem; letter-spacing: normal; }
+
+
+        #sequence-output {
+            color: #198754;
+        }
+         #sequence-output.none { color: #6c757d; font-weight: normal; font-size: 1.5rem; letter-spacing: normal;}
+
+        #predicted-text-container, #sequence-container {
+             margin-top: 10px;
+             word-wrap: break-word;
+             padding: 15px;
+             border-radius: 0.375rem;
+             text-align: center;
+             min-height: 110px;
+             background-color: #fff;
+             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+             border: 1px solid #e0e0e0;
+        }
+
+        #snapshot-canvas { display: none; }
+
+         .alert { margin-bottom: 1rem; }
+
+        #current-model-info {
+             font-size: 0.9rem;
+             color: #6c757d;
+             margin-top: -5px;
+             margin-bottom: 15px;
+             text-align: center;
+        }
+         #current-model-name {
+             font-weight: bold;
+             color: #495057;
+             background-color: #e9ecef;
+             padding: 0.1rem 0.4rem;
+             border-radius: 0.2rem;
+             display: inline-block;
+             max-width: 300px;
+             overflow: hidden;
+             text-overflow: ellipsis;
+             white-space: nowrap;
+             vertical-align: middle;
+         }
+         #current-model-name.none {
+             font-weight: normal;
+             background-color: transparent;
+             padding: 0;
+         }
+         .control-buttons button {
+            min-width: 160px;
+            font-weight: 500;
+         }
+         .control-buttons .spinner-border {
+            width: 1em;
+            height: 1em;
+            margin-right: 0.4em;
+            vertical-align: -0.15em;
+         }
+         .form-select.is-invalid {
+            border-color: #dc3545;
+            padding-right: calc(1.5em + 0.75rem);
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23dc3545' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M1 1l14 14m0-14L1 15'/%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1rem 1rem;
+         }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top shadow-sm">
+         <div class="container-fluid">
+            <a class="navbar-brand" href="/">ASL Translator</a>
+             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+             <div class="collapse navbar-collapse" id="navbarNav">
+                 <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                     <li class="nav-item"> <a class="nav-link" href="/">Home</a> </li>
+                     <li class="nav-item"> <a class="nav-link active" aria-current="page" href="/RTP">Real-Time</a> </li>
+                     <li class="nav-item"> <a class="nav-link" href="/ImageProcessing">Image Upload</a> </li>
+                     <li class="nav-item"> <a class="nav-link" href="/train">Train Model</a> </li>
+                     <li class="nav-item"> <a class="nav-link" href="/compare">Compare Models</a> </li>
+                 </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="text-center mb-3">Real-Time ASL Recognition</h1>
+
+        <div id="status-message" class="alert alert-light alert-dismissible fade" role="alert">
+            Connecting...
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <form id="model-form" class="mb-3">
+             <div class="row align-items-end g-2">
+                 <div class="col-md">
+                     <label for="model-select" class="form-label mb-1">Select Model</label>
+                     <select class="form-select form-select-sm" id="model-select" required>
+                         <option value="" disabled selected>Loading models...</option>
+                         {% if model_files %}
+                            {% for model in model_files %}
+                            <option value="{{ model }}">{{ model }}</option>
+                            {% endfor %}
+                         {% else %}
+                            <option value="" disabled>No models found</option>
+                         {% endif %}
+                     </select>
+                      <div class="invalid-feedback">Please select a model.</div>
+                 </div>
+                 <div class="col-md-auto">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Use Selected Model</button>
+                 </div>
+            </div>
+        </form>
+
+        <div id="current-model-info">
+            Current Model: <span id="current-model-name" class="none">None</span>
+        </div>
+
+        <div id="camera-container">
+             <div id="camera-placeholder">
+                 <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-camera-video-off-fill" viewBox="0 0 16 16">
+                     <path fill-rule="evenodd" d="M10.961 12.365a1.99 1.99 0 0 0 .522-1.103l3.11 1.382A1 1 0 0 0 16 11.731V4.269a1 1 0 0 0-1.406-.913l-3.111 1.382A2 2 0 0 0 9.5 3H4.272l6.69 9.365zM2.41 3.51A2 2 0 0 0 0 5.5v5a2 2 0 0 0 2 2h5.672l-7.262-10.167zM10.31 4.158l.79 1.107-1.114 1.56.226.16-1.376 1.927-.096.068.037.052-.007.01.024.034-.011.015.006.009-.016.02-.073.102-.003.004-.01.014-.01.015-.01.014-.003.004-.024.033-.018.024-.03.04-.014.019-.019.025-.004.005-.014.02-.01.013-.015.02-.004.005-.004.005-.015.02l-.143.2a1.47 1.47 0 0 1-1.103.522H1.5a.5.5 0 0 1-.5-.5v-5a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 .5.5v1.293l1.31-1.833z"/>
+                </svg>
+                <span>Camera feed is off.</span><br>
+                <small>Click 'Start Camera' below.</small>
+            </div>
+             <video id="camera-feed" playsinline autoplay muted style="display: none;"></video>
+             <canvas id="snapshot-canvas"></canvas>
+        </div>
+
+        <div class="d-flex justify-content-center gap-3 mt-3 mb-4 flex-wrap control-buttons">
+            <button id="toggle-camera" class="btn btn-success btn-lg">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display: none;"></span>
+                <span id="camera-button-text">Start Camera</span>
+            </button>
+            <button id="clear-sequence" class="btn btn-danger btn-lg" disabled>Clear Sequence</button>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                 <div id="predicted-text-container">
+                     <span id="predicted-text-label">Current Sign:</span>
+                     <span id="predicted-output" class="none">None</span>
+                 </div>
+            </div>
+             <div class="col-md-6 mb-3">
+                <div id="sequence-container">
+                    <span id="sequence-label">Sequence:</span>
+                    <span id="sequence-output" class="none">None</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const videoElement = document.getElementById('camera-feed');
+        const placeholderElement = document.getElementById('camera-placeholder');
+        const canvasElement = document.getElementById('snapshot-canvas');
+        const ctx = canvasElement.getContext('2d');
+        const toggleCameraButton = document.getElementById('toggle-camera');
+        const cameraButtonSpinner = toggleCameraButton.querySelector('.spinner-border');
+        const cameraButtonText = document.getElementById('camera-button-text');
+        const clearSequenceButton = document.getElementById('clear-sequence');
+        const modelForm = document.getElementById('model-form');
+        const modelSelect = document.getElementById('model-select');
+        const predictedOutput = document.getElementById('predicted-output');
+        const sequenceOutput = document.getElementById('sequence-output');
+        const statusMessage = document.getElementById('status-message');
+        const currentModelNameSpan = document.getElementById('current-model-name');
+
+        let cameraStream = null;
+        let isCameraOn = false;
+        let processingIntervalId = null;
+        let isProcessingFrame = false;
+        let isTogglingCamera = false;
+        const FRAME_INTERVAL_MS = 150;
+        const FRAME_QUALITY = 0.6;
+
+        const socket = io({
+            reconnectionAttempts: 5,
+            timeout: 10000,
+            transports: ['websocket']
+        });
+
+        socket.on('connect', () => {
+            enableForms();
+            if (modelSelect.options.length > 1 && modelSelect.selectedIndex <= 0) {
+                modelSelect.options[0].textContent = '-- Select a model --';
+            } else if (modelSelect.options.length <= 1 && modelSelect.options[0]?.disabled) {
+                 modelSelect.options[0].textContent = 'No models found';
+                 disableForms('No models available');
+            }
+        });
+
+        socket.on('disconnect', (reason) => {
+            updateStatus(`Disconnected: ${reason}. Please refresh or check server.`, 'alert-danger', false);
+            if (isCameraOn) stopCamera(true);
+            disableForms('Disconnected');
+            updateCurrentModelDisplay(null);
+            resetPredictionDisplays();
+        });
+
+        socket.on('connect_error', (err) => {
+            updateStatus(`Connection failed: ${err.message}. Is the server running?`, 'alert-danger', false);
+            if (isCameraOn) stopCamera(true);
+            disableForms('Connection Error');
+            updateCurrentModelDisplay(null);
+            resetPredictionDisplays();
+        });
+
+        socket.on('prediction_result', (data) => {
+             isProcessingFrame = false;
+            if (data.prediction !== undefined && data.sequence !== undefined) {
+                 updatePredictionDisplay(data.prediction);
+                 updateSequenceDisplay(data.sequence);
+            }
+            if (data.current_model !== undefined) {
+                updateCurrentModelDisplay(data.current_model);
+            }
+        });
+
+        socket.on('status_update', (data) => {
+            let alertClass = 'alert-info';
+            let autoHide = true;
+            const messageLower = data.message?.toLowerCase() || '';
+
+            if (messageLower.includes('error') || messageLower.includes('failed')) {
+                alertClass = 'alert-danger'; autoHide = false;
+            } else if (messageLower.includes('warning')) {
+                 alertClass = 'alert-warning'; autoHide = true;
+            } else if (messageLower.includes('success') || messageLower.includes('loaded') || messageLower.includes('selected') || messageLower.includes('using model')) {
+                alertClass = 'alert-success'; autoHide = true;
+            } else if (messageLower.includes('cleared')) {
+                alertClass = 'alert-secondary'; autoHide = true;
+            }
+            updateStatus(data.message || 'Received status update without message.', alertClass, autoHide);
+
+            if (data.current_model !== undefined) {
+                 updateCurrentModelDisplay(data.current_model);
+            }
+
+            if (messageLower.includes('no models available') || messageLower.includes('no models found')) {
+                 if (modelSelect.options.length <= 1 && modelSelect.options[0]?.disabled) {
+                      disableForms('No models available');
+                      if (isCameraOn) stopCamera(true);
+                 }
+            } else if (alertClass !== 'alert-danger') {
+                 if (!isTogglingCamera) enableForms();
+            }
+        });
+
+        function updateStatus(message, alertClass = 'alert-light', autoHide = true) {
+            if (!statusMessage) return;
+
+            if (statusMessage.hideTimeout) clearTimeout(statusMessage.hideTimeout);
+
+            let closeButton = statusMessage.querySelector('.btn-close');
+            if (!closeButton) {
+                closeButton = document.createElement('button');
+                closeButton.type = 'button';
+                closeButton.className = 'btn-close';
+                closeButton.setAttribute('data-bs-dismiss', 'alert');
+                closeButton.setAttribute('aria-label', 'Close');
+            }
+            statusMessage.textContent = message;
+            statusMessage.appendChild(closeButton);
+            statusMessage.className = `alert ${alertClass} alert-dismissible fade`;
+
+            void statusMessage.offsetWidth;
+            statusMessage.classList.add('show');
+
+            if (autoHide) {
+                statusMessage.hideTimeout = setTimeout(() => {
+                     const bsAlert = bootstrap.Alert.getInstance(statusMessage);
+                     if (bsAlert) {
+                         bsAlert.close();
+                     } else {
+                         statusMessage.classList.remove('show');
+                     }
+                }, 5000);
+            }
+        }
+
+        function updateCurrentModelDisplay(modelName) {
+            const display_name = modelName || 'None';
+             currentModelNameSpan.textContent = display_name;
+             currentModelNameSpan.classList.toggle('none', !modelName);
+             currentModelNameSpan.title = modelName || '';
+         }
+
+         function updatePredictionDisplay(prediction) {
+            predictedOutput.textContent = prediction || 'None';
+            predictedOutput.classList.remove('none', 'no-hand', 'error');
+            if (!prediction || prediction === 'None') {
+                predictedOutput.classList.add('none');
+            } else if (prediction === 'No Hand') {
+                predictedOutput.classList.add('no-hand');
+            } else if (prediction === 'Error' || prediction === 'No Model' || prediction === 'Input Error' || prediction === 'Predict Error' || prediction === 'Bad Request') {
+                predictedOutput.classList.add('error');
+                predictedOutput.textContent = 'Error';
+            }
+         }
+
+         function updateSequenceDisplay(sequence) {
+             sequenceOutput.textContent = sequence || 'None';
+             sequenceOutput.classList.toggle('none', !sequence || sequence === 'None');
+         }
+
+         function resetPredictionDisplays() {
+            updatePredictionDisplay('None');
+            updateSequenceDisplay('None');
+         }
+
+
+         function setCameraButtonState(state) {
+             isTogglingCamera = (state === 'toggling');
+             toggleCameraButton.disabled = isTogglingCamera || !socket.connected;
+
+             cameraButtonSpinner.style.display = (state === 'toggling') ? 'inline-block' : 'none';
+
+             if (state === 'idle_on') {
+                 cameraButtonText.textContent = 'Stop Camera';
+                 toggleCameraButton.classList.remove('btn-success');
+                 toggleCameraButton.classList.add('btn-warning');
+             } else if (state === 'idle_off') {
+                 cameraButtonText.textContent = 'Start Camera';
+                 toggleCameraButton.classList.remove('btn-warning');
+                 toggleCameraButton.classList.add('btn-success');
+             } else {
+                 cameraButtonText.textContent = isCameraOn ? 'Stopping...' : 'Starting...';
+             }
+         }
+
+
+        function disableForms(reason = '') {
+             modelSelect.disabled = true;
+             modelSelect.classList.remove('is-invalid');
+             modelForm.querySelector('button[type="submit"]').disabled = true;
+
+            toggleCameraButton.disabled = true;
+             if (!isTogglingCamera) {
+                setCameraButtonState('idle_off');
+                cameraButtonText.textContent = reason || 'Unavailable';
+             }
+
+             clearSequenceButton.disabled = true;
+        }
+
+        function enableForms() {
+             const modelsExist = modelSelect.options.length > 1 || (modelSelect.options.length === 1 && !modelSelect.options[0].disabled);
+
+             modelSelect.disabled = !(modelsExist && socket.connected);
+             modelForm.querySelector('button[type="submit"]').disabled = modelSelect.disabled;
+
+            if (!isTogglingCamera) {
+                 toggleCameraButton.disabled = !socket.connected || !modelsExist;
+                 if (socket.connected && modelsExist) {
+                      setCameraButtonState(isCameraOn ? 'idle_on' : 'idle_off');
+                 } else {
+                      setCameraButtonState('idle_off');
+                      cameraButtonText.textContent = !socket.connected ? 'Connect First' : 'No Models';
+                      toggleCameraButton.disabled = true;
+                 }
+             }
+
+             clearSequenceButton.disabled = !socket.connected;
+        }
+
+
+        async function startCamera() {
+             if (!socket.connected) {
+                 updateStatus('Cannot start camera: Not connected to server.', 'alert-warning');
+                 return;
+             }
+             if (!currentModelNameSpan.textContent || currentModelNameSpan.textContent === 'None') {
+                  updateStatus('Please select a model before starting the camera.', 'alert-warning');
+                  modelSelect.classList.add('is-invalid');
+                  return;
+             }
+            if (isCameraOn || isTogglingCamera) return;
+
+            setCameraButtonState('toggling');
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+                    audio: false
+                 });
+                videoElement.srcObject = cameraStream;
+                placeholderElement.style.display = 'none';
+                videoElement.style.display = 'block';
+
+                await new Promise((resolve) => { videoElement.onloadedmetadata = resolve; });
+
+                canvasElement.width = videoElement.videoWidth;
+                canvasElement.height = videoElement.videoHeight;
+
+                await videoElement.play();
+
+                isCameraOn = true;
+                isProcessingFrame = false;
+                startProcessingLoop();
+                updateStatus('Camera started. Processing frames...', 'alert-info');
+                setCameraButtonState('idle_on');
+                clearSequenceButton.disabled = false;
+
+            } catch (error) {
+                let message = `Error accessing camera: ${error.name || 'Unknown Error'}.`;
+                if (error.name === "NotAllowedError") message += " Please grant camera permission and refresh.";
+                else if (error.name === "NotFoundError") message += " No camera found. Ensure it's connected.";
+                else if (error.name === "NotReadableError") message += " Camera might be in use by another app.";
+                else message += ` Check browser console for details.`;
+                updateStatus(message, 'alert-danger', false);
+                stopCamera(true);
+            }
+        }
+
+        function stopCamera(forceReset = false) {
+            if (!isCameraOn && !forceReset) return;
+
+             if (!forceReset) setCameraButtonState('toggling');
+
+            stopProcessingLoop();
+
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+            }
+            cameraStream = null;
+            if(videoElement) videoElement.srcObject = null;
+            if(videoElement) videoElement.style.display = 'none';
+            if(placeholderElement) placeholderElement.style.display = 'flex';
+            isCameraOn = false;
+            isProcessingFrame = false;
+
+            setCameraButtonState('idle_off');
+            if(clearSequenceButton) clearSequenceButton.disabled = true;
+
+             if (!forceReset) {
+                resetPredictionDisplays();
+                updateStatus('Camera stopped.', 'alert-secondary');
+             }
+            enableForms();
+        }
+
+        function startProcessingLoop() {
+            if (processingIntervalId) return;
+            if (!isCameraOn || !socket.connected) {
+                return;
+             }
+            isProcessingFrame = false;
+            processingIntervalId = setInterval(sendFrameToServer, FRAME_INTERVAL_MS);
+        }
+
+        function stopProcessingLoop() {
+            if (processingIntervalId) {
+                clearInterval(processingIntervalId);
+                processingIntervalId = null;
+                isProcessingFrame = false;
+            }
+        }
+
+        function sendFrameToServer() {
+             if (isProcessingFrame || !isCameraOn || !socket.connected || !videoElement || videoElement.paused || videoElement.ended || videoElement.readyState < videoElement.HAVE_CURRENT_DATA) {
+                 return;
+             }
+
+            isProcessingFrame = true;
+
+            try {
+                 if (canvasElement.width !== videoElement.videoWidth || canvasElement.height !== videoElement.videoHeight) {
+                     canvasElement.width = videoElement.videoWidth;
+                     canvasElement.height = videoElement.videoHeight;
+                 }
+
+                 ctx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+                 const imageData = canvasElement.toDataURL('image/jpeg', FRAME_QUALITY);
+
+                 if (imageData && imageData.includes(',')) {
+                    socket.emit('process_frame', { image: imageData.split(',')[1] });
+                 } else {
+                     isProcessingFrame = false;
+                 }
+            } catch (error) {
+                 isProcessingFrame = false;
+            }
+        }
+
+        toggleCameraButton.addEventListener('click', () => {
+            if (isTogglingCamera) return;
+
+            if (isCameraOn) {
+                stopCamera();
+            } else {
+                startCamera();
+            }
+        });
+
+        clearSequenceButton.addEventListener('click', () => {
+             if (!socket.connected) {
+                 updateStatus('Cannot clear sequence: Not connected.', 'alert-warning');
+                 return;
+             }
+            socket.emit('clear_sequence');
+            updateSequenceDisplay('None');
+            updatePredictionDisplay('None');
+            updateStatus('Sequence cleared.', 'alert-secondary');
+        });
+
+        modelForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+             if (!socket.connected) {
+                 updateStatus('Cannot select model: Not connected.', 'alert-warning');
+                 return;
+             }
+            const selectedModel = modelSelect.value;
+            modelSelect.classList.remove('is-invalid');
+
+            if (!selectedModel) {
+                updateStatus('Please select a model first.', 'alert-warning');
+                modelSelect.classList.add('is-invalid');
+                return;
+            }
+
+            socket.emit('select_model', { model_name: selectedModel });
+            updateStatus(`Requesting to use model: ${selectedModel}...`, 'alert-info');
+            resetPredictionDisplays();
+        });
+
+         modelSelect.addEventListener('change', () => {
+            modelSelect.classList.remove('is-invalid');
+         });
+
+        window.addEventListener('beforeunload', () => {
+            if (isCameraOn) { stopCamera(true); }
+            socket.disconnect();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+             if (document.hidden) {
+                 stopProcessingLoop();
+             } else if (isCameraOn && socket.connected) {
+                 isProcessingFrame = false;
+                 startProcessingLoop();
+             }
+         });
+
+        videoElement.style.display = 'none';
+        placeholderElement.style.display = 'flex';
+        updateCurrentModelDisplay(null);
+        resetPredictionDisplays();
+
+        disableForms('Connecting...');
+
+    </script>
+</body>
+</html>
